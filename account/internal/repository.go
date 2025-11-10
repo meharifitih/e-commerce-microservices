@@ -17,7 +17,7 @@ type Repository interface {
 	Close()
 	PutAccount(ctx context.Context, a models.Account) (*models.Account, error)
 	GetAccountByEmail(ctx context.Context, email string) (*models.Account, error)
-	GetAccountByID(ctx context.Context, id string) (*models.Account, error)
+	GetAccountByID(ctx context.Context, id uuid.UUID) (*models.Account, error)
 	ListAccount(ctx context.Context, skip, take int64) ([]models.Account, error)
 }
 
