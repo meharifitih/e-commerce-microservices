@@ -18,7 +18,7 @@ type Repository interface {
 	PutAccount(ctx context.Context, a models.Account) (*models.Account, error)
 	GetAccountByEmail(ctx context.Context, email string) (*models.Account, error)
 	GetAccountByID(ctx context.Context, id uuid.UUID) (*models.Account, error)
-	ListAccount(ctx context.Context, skip, take int64) ([]models.Account, error)
+	ListAccount(ctx context.Context, skip, take int64) ([]*models.Account, error)
 }
 
 func NewPostgresRepository(db *gorm.DB) (Repository, error) {
@@ -86,8 +86,8 @@ func (r *postgresRepository) GetAccountByID(ctx context.Context, id uuid.UUID) (
 	return &a, nil
 }
 
-func (r *postgresRepository) ListAccount(ctx context.Context, skip, take int64) ([]models.Account, error) {
-	var accounts []models.Account
+func (r *postgresRepository) ListAccount(ctx context.Context, skip, take int64) ([]*models.Account, error) {
+	var accounts []*models.Account
 
 	if err := r.db.WithContext(ctx).Offset(int(skip)).Limit(int(take)).Find(&accounts).Error; err != nil {
 		return nil, err
