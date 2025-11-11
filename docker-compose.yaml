@@ -1,0 +1,33 @@
+services:
+  account_db:
+    container_name: "account_db"
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: mehari
+      POSTGRES_USER: mehari
+      POSTGRES_PASSWORD: 123456
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - account_db_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U mehari -d mehari" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  account:
+    build: 
+      context: .
+      dockerfile: ./account/Dockerfile
+    container_name: account_service
+    depends_on:
+      - account_db
+    environment:
+      DATABASE_URL: postgres://mehari:123456@account_db:5432/mehari?sslmode=disable
+    restart: on-failure
+
+volumes:
+  account_db_data:
