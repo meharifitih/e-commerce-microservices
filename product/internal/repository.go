@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log"
 
-	"github.com/google/uuid"
 	"gopkg.in/olivere/elastic.v5"
 )
 
@@ -18,12 +17,12 @@ var (
 type Repository interface {
 	Close()
 	PutProduct(ctx context.Context, p *models.Product) error
-	GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error)
+	GetProductByID(ctx context.Context, id string) (*models.Product, error)
 	ListProducts(ctx context.Context, skip, take uint64) ([]*models.Product, error)
-	ListProductsWithIDs(ctx context.Context, ids []uuid.UUID) ([]*models.Product, error)
+	ListProductsWithIDs(ctx context.Context, ids []string) ([]*models.Product, error)
 	SearchProducts(ctx context.Context, query string, skip, take uint64) ([]*models.Product, error)
 	UpdateProduct(ctx context.Context, p *models.Product) error
-	DeleteProduct(ctx context.Context, id uuid.UUID) error
+	DeleteProduct(ctx context.Context, id string) error
 }
 
 type elasticRepository struct {
@@ -56,12 +55,12 @@ func (r *elasticRepository) PutProduct(ctx context.Context, p *models.Product) e
 		return err
 	}
 
-	res.Id = p.ID.String()
+	res.Id = p.ID
 	return nil
 }
 
-func (r *elasticRepository) GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error) {
-	res, _ := r.client.Get().Index("catalog").Type("product").Id(id.String()).Do(ctx)
+func (r *elasticRepository) GetProductByID(ctx context.Context, id string) (*models.Product, error) {
+	res, _ := r.client.Get().Index("catalog").Type("product").Id(id).Do(ctx)
 	if !res.Found {
 		return nil, ErrNotFound
 	}
@@ -95,12 +94,9 @@ func (r *elasticRepository) ListProducts(ctx context.Context, skip, take uint64)
 	for _, hit := range res.Hits.Hits {
 		product := &models.ProductDocument{}
 		if err := json.Unmarshal(*hit.Source, product); err == nil {
-			productID, err := uuid.Parse(hit.Id)
-			if err != nil {
-				return nil, err
-			}
+
 			products = append(products, &models.Product{
-				ID:          productID,
+				ID:          hit.Id,
 				Name:        product.Name,
 				Description: product.Description,
 				Price:       product.Price,
@@ -112,13 +108,13 @@ func (r *elasticRepository) ListProducts(ctx context.Context, skip, take uint64)
 
 }
 
-func (r *elasticRepository) ListProductsWithIDs(ctx context.Context, ids []uuid.UUID) ([]*models.Product, error) {
+func (r *elasticRepository) ListProductsWithIDs(ctx context.Context, ids []string) ([]*models.Product, error) {
 	var items []*elastic.MultiGetItem
 	for _, id := range ids {
 		items = append(items, elastic.NewMultiGetItem().
 			Index("catalog").
 			Type("product").
-			Id(id.String()))
+			Id(id))
 	}
 
 	rows, err := r.client.MultiGet().Add(items...).Do(ctx)
@@ -131,12 +127,9 @@ func (r *elasticRepository) ListProductsWithIDs(ctx context.Context, ids []uuid.
 	for _, doc := range rows.Docs {
 		product := models.ProductDocument{}
 		if err := json.Unmarshal(*doc.Source, &product); err == nil {
-			productID, err := uuid.Parse(doc.Id)
-			if err != nil {
-				return nil, err
-			}
+
 			products = append(products, &models.Product{
-				ID:          productID,
+				ID:          doc.Id,
 				Name:        product.Name,
 				Description: product.Description,
 				Price:       product.Price,
@@ -165,13 +158,9 @@ func (r *elasticRepository) SearchProducts(ctx context.Context, query string, sk
 	for _, hit := range res.Hits.Hits {
 		product := models.ProductDocument{}
 		if err := json.Unmarshal(*hit.Source, &product); err == nil {
-			productID, err := uuid.Parse(hit.Id)
-			if err != nil {
-				return nil, err
-			}
 
 			products = append(products, &models.Product{
-				ID:          productID,
+				ID:          hit.Id,
 				Name:        product.Name,
 				Description: product.Description,
 				Price:       product.Price,
@@ -183,7 +172,7 @@ func (r *elasticRepository) SearchProducts(ctx context.Context, query string, sk
 }
 
 func (r *elasticRepository) UpdateProduct(ctx context.Context, p *models.Product) error {
-	_, err := r.client.Update().Index("catalog").Type("product").Id(p.ID.String()).Doc(models.ProductDocument{
+	_, err := r.client.Update().Index("catalog").Type("product").Id(p.ID).Doc(models.ProductDocument{
 		Name:        p.Name,
 		Description: p.Description,
 		Price:       p.Price,
@@ -192,8 +181,8 @@ func (r *elasticRepository) UpdateProduct(ctx context.Context, p *models.Product
 	return err
 }
 
-func (r *elasticRepository) DeleteProduct(ctx context.Context, id uuid.UUID) error {
-	_, err := r.client.Delete().Index("catalog").Type("product").Id(id.String()).Do(ctx)
+func (r *elasticRepository) DeleteProduct(ctx context.Context, id string) error {
+	_, err := r.client.Delete().Index("catalog").Type("product").Id(id).Do(ctx)
 
 	return err
 }
