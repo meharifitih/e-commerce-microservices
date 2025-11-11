@@ -1,16 +1,21 @@
 # E-Commerce Microservices
 
-A microservices-based e-commerce platform built with Go, gRPC, and PostgreSQL.
+A microservices-based e-commerce platform built with Go, gRPC, PostgreSQL, and Kafka.
 
 ## Overview
 
-This project implements a distributed e-commerce system using microservices architecture. Currently includes an Account microservice that handles user authentication and account management.
+This project implements a distributed e-commerce system using microservices architecture. Currently includes:
+- **Account Service**: User authentication and account management
+- **Product Service**: Product catalog management (in development)
+- **Event-Driven Architecture**: Kafka integration for asynchronous communication
 
 ## Architecture
 
 - **Account Service**: gRPC-based microservice for user registration, authentication, and account management
-- **Shared Packages**: Common utilities for authentication, cryptography, and middleware
+- **Product Service**: gRPC-based microservice for product CRUD operations (in development)
+- **Shared Packages**: Common utilities for authentication, cryptography, middleware, and Kafka messaging
 - **gRPC Communication**: Inter-service communication via gRPC
+- **Kafka**: Event streaming for asynchronous communication and event sourcing
 
 ## Tech Stack
 
@@ -20,11 +25,14 @@ This project implements a distributed e-commerce system using microservices arch
 - **PostgreSQL** - Primary database
 - **JWT** - Authentication tokens
 - **Gin** - HTTP framework (for middleware)
+- **Kafka** - Event streaming and messaging
+- **Docker** - Containerization
 
 ## Prerequisites
 
 - Go 1.24 or higher
 - PostgreSQL database
+- Docker and Docker Compose (for containerized deployment)
 - Protocol Buffers compiler (`protoc`)
 - Go plugins for protoc:
   ```bash
@@ -45,12 +53,23 @@ e-commerce-microservices/
 │   │   ├── service.go      # Business logic
 │   │   └── server.go       # gRPC server
 │   ├── models/             # Domain models
-│   └── proto/              # Protocol buffer definitions
+│   ├── proto/              # Protocol buffer definitions
+│   └── Dockerfile          # Docker image definition
+├── product/                 # Product microservice (in development)
+│   ├── client/             # gRPC client for product service
+│   ├── cmd/product/        # Service entry point
+│   ├── config/             # Configuration management
+│   ├── internal/           # Service implementation
+│   ├── models/             # Domain models
+│   ├── proto/              # Protocol buffer definitions
+│   └── Dockerfile          # Docker image definition
 ├── pkg/                     # Shared packages
 │   ├── auth/               # JWT authentication utilities
 │   ├── crypt/              # Password hashing
 │   ├── contextkeys/        # Context key definitions
+│   ├── kafka/              # Kafka producer and consumer
 │   └── middleware/         # HTTP/gRPC middleware
+├── docker-compose.yaml     # Docker Compose configuration
 ├── go.mod
 ├── go.sum
 └── Makefile
@@ -58,12 +77,19 @@ e-commerce-microservices/
 
 ## Configuration
 
-The service uses environment variables for configuration:
+Services use environment variables for configuration:
 
+**Account Service:**
 ```bash
 export DATABASE_URL="postgres://user:password@localhost:5432/ecommerce?sslmode=disable"
 export SECRET_KEY="your-secret-key-for-jwt"
 export ISSUER="your-service-name"
+```
+
+**Product Service:**
+```bash
+export DATABASE_URL="postgres://user:password@localhost:5432/ecommerce?sslmode=disable"
+# Additional product service configs...
 ```
 
 ## Setup
@@ -84,7 +110,7 @@ go mod download
 make generate-account-proto
 ```
 
-4. Set up PostgreSQL database:
+4. Set up PostgreSQL database (if running locally):
 ```sql
 CREATE DATABASE ecommerce;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
@@ -92,19 +118,50 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 5. Set environment variables (see Configuration section)
 
-## Running the Service
+## Running the Services
 
-Start the Account service:
+### Using Docker Compose (Recommended)
+
+Start all services with Docker Compose:
+```bash
+docker-compose up -d
+```
+
+This will start:
+- PostgreSQL database (port 5433, database: `mehari`)
+- Account service (port 8080)
+
+**Note:** The docker-compose file sets `DATABASE_URL` automatically. You may need to add `SECRET_KEY` and `ISSUER` environment variables to the account service in docker-compose.yaml for JWT functionality.
+
+To view logs:
+```bash
+docker-compose logs -f account
+```
+
+To stop services:
+```bash
+docker-compose down
+```
+
+### Running Locally
+
+**Account Service:**
 ```bash
 cd account/cmd/account
 go run main.go
 ```
 
-The service will listen on port `8080` by default.
+The service will listen on port `8080` by default and automatically retry database connections.
 
-## Account Service API
+**Product Service:**
+```bash
+cd product/cmd/product
+go run main.go
+```
 
-### gRPC Methods
+## Service APIs
+
+### Account Service
 
 #### Register
 Creates a new user account and returns a JWT token.
@@ -163,6 +220,16 @@ message GetAccountsResponse {
 }
 ```
 
+### Product Service (In Development)
+
+The Product Service provides CRUD operations for products:
+
+- `PostProduct` - Create a new product
+- `GetProduct` - Get product by ID
+- `GetProducts` - List products with filtering and pagination
+- `UpdateProduct` - Update product details
+- `DeleteProduct` - Delete a product
+
 ### Using the Client
 
 ```go
@@ -198,7 +265,31 @@ make generate-account-proto
 
 ### Database Migrations
 
-The service uses GORM's auto-migration. Tables are created automatically on startup.
+Services use GORM's auto-migration. Tables are created automatically on startup.
+
+### Building Docker Images
+
+Build the account service image:
+```bash
+docker build -f account/Dockerfile -t account-service .
+```
+
+### Kafka Integration
+
+The project includes Kafka utilities for event-driven communication:
+- **Producer**: Send events to Kafka topics
+- **Consumer**: Consume events from Kafka topics
+
+Example usage:
+```go
+import "e-commerce-microservices/pkg/kafka"
+
+// Send message
+kafka.SendMessageToRecommender(producerService, event, "topic-name")
+
+// Start consumer
+kafka.StartEventConsumer(ctx, consumerService, "topic-name", onEvent)
+```
 
 ### Testing
 
