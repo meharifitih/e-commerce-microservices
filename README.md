@@ -22,16 +22,17 @@ This project implements a distributed e-commerce system using microservices arch
 - **Go 1.24+**
 - **gRPC** - Service communication
 - **GORM** - ORM for database operations
-- **PostgreSQL** - Primary database
+- **PostgreSQL/PostGIS** - Primary database for account service
+- **Elasticsearch** - Search engine for product service
 - **JWT** - Authentication tokens
 - **Gin** - HTTP framework (for middleware)
 - **Kafka** - Event streaming and messaging
+- **Zookeeper** - Kafka coordination service
 - **Docker** - Containerization
 
 ## Prerequisites
 
 - Go 1.24 or higher
-- PostgreSQL database
 - Docker and Docker Compose (for containerized deployment)
 - Protocol Buffers compiler (`protoc`)
 - Go plugins for protoc:
@@ -88,8 +89,8 @@ export ISSUER="your-service-name"
 
 **Product Service:**
 ```bash
-export DATABASE_URL="postgres://user:password@localhost:5432/ecommerce?sslmode=disable"
-# Additional product service configs...
+export DATABASE_URL="http://localhost:9200"  # Elasticsearch connection
+export KAFKA_BOOTSTRAP_SERVERS="localhost:9093"  # Kafka broker (external port)
 ```
 
 ## Setup
@@ -108,15 +109,12 @@ go mod download
 3. Generate gRPC code:
 ```bash
 make generate-account-proto
+make generate-product-proto  # If available
 ```
 
-4. Set up PostgreSQL database (if running locally):
-```sql
-CREATE DATABASE ecommerce;
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-```
+4. Set environment variables (see Configuration section)
 
-5. Set environment variables (see Configuration section)
+**Note:** When using Docker Compose, databases and services are automatically configured. No manual database setup is required.
 
 ## Running the Services
 
@@ -128,19 +126,37 @@ docker-compose up -d
 ```
 
 This will start:
-- PostgreSQL database (port 5433, database: `mehari`)
-- Account service (port 8080)
+- **Account DB** (PostgreSQL/PostGIS): Port `5433`, database: `mehari`
+- **Account Service**: gRPC service (port `8080`)
+- **Zookeeper**: Port `21850` (internal: `2181`)
+- **Kafka**: Ports `9092` (internal) and `9093` (external)
+- **Product DB** (Elasticsearch): Port `9200`
+- **Product Service**: gRPC service
 
-**Note:** The docker-compose file sets `DATABASE_URL` automatically. You may need to add `SECRET_KEY` and `ISSUER` environment variables to the account service in docker-compose.yaml for JWT functionality.
+**Service Details:**
+- Account service connects to PostgreSQL automatically via `DATABASE_URL`
+- Product service connects to Elasticsearch and Kafka automatically
+- Kafka uses Zookeeper for coordination
+- All services are configured with proper dependencies and health checks
+
+**Note:** You may need to add `SECRET_KEY` and `ISSUER` environment variables to the account service in docker-compose.yaml for JWT functionality.
 
 To view logs:
 ```bash
-docker-compose logs -f account
+docker-compose logs -f account      # Account service logs
+docker-compose logs -f product      # Product service logs
+docker-compose logs -f kafka        # Kafka logs
+docker-compose logs -f              # All services
 ```
 
 To stop services:
 ```bash
 docker-compose down
+```
+
+To stop and remove volumes (clean slate):
+```bash
+docker-compose down -v
 ```
 
 ### Running Locally
@@ -280,6 +296,11 @@ The project includes Kafka utilities for event-driven communication:
 - **Producer**: Send events to Kafka topics
 - **Consumer**: Consume events from Kafka topics
 
+**Kafka Configuration:**
+- Internal broker: `kafka:9092` (for inter-service communication)
+- External broker: `localhost:9093` (for local development)
+- Zookeeper: `zookeeper:2181` (internal) or `localhost:21850` (external)
+
 Example usage:
 ```go
 import "e-commerce-microservices/pkg/kafka"
@@ -290,6 +311,10 @@ kafka.SendMessageToRecommender(producerService, event, "topic-name")
 // Start consumer
 kafka.StartEventConsumer(ctx, consumerService, "topic-name", onEvent)
 ```
+
+**Connecting to Kafka from localhost:**
+- Use `localhost:9093` as the bootstrap server
+- Use `kafka:9092` when connecting from within Docker containers
 
 ### Testing
 
