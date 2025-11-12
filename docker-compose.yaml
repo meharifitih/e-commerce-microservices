@@ -28,6 +28,61 @@ services:
     environment:
       DATABASE_URL: postgres://mehari:123456@account_db:5432/mehari?sslmode=disable
     restart: on-failure
+  
+  zookeeper:
+    restart: always
+    container_name: kafka-like-zookeeper
+    image: zookeeper:3.8
+    ports:
+      - "21850:2181"
+    volumes:
+      - zookeeper-volume:/bitnami
+    environment:
+      - ALLOW_ANONYMOUS_LOGIN=yes
+  kafka:
+    container_name: kafka
+    hostname: kafka
+    image: confluentinc/cp-kafka:7.5.0
+    depends_on:
+      - zookeeper
+    volumes:
+      - kafka-volume:/var/lib/kafka/data
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: CLIENT://kafka:9092,EXTERNAL://localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CLIENT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: CLIENT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    restart: unless-stopped
+  product_db:
+    container_name: product_db
+    image: docker.elastic.co/elasticsearch/elasticsearch-oss:6.2.4
+    environment:
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+      discovery.type: single-node
+    volumes:
+      - product__db_data:/usr/share/elasticsearch/data
+    restart: unless-stopped
 
+  product:
+    container_name: product
+    build: 
+      context: .
+      dockerfile: ./product/Dockerfile
+    depends_on:
+      - product_db
+      - kafka
+    environment:
+      DATABASE_URL: http://product_db:9200
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    restart: on-failure
 volumes:
   account_db_data:
+  product__db_data:
+  zookeeper-volume:
+  kafka-volume:
+
