@@ -14,7 +14,7 @@ type Service interface {
 	PostProduct(ctx context.Context, name, description string, price float64, accountID string) (*models.Product, error)
 	GetProduct(ctx context.Context, id string) (*models.Product, error)
 	GetProducts(ctx context.Context, skip, take uint64) ([]*models.Product, error)
-	GetProductsWithIDs(ctx context.Context, skip, take uint64, ids []string) ([]*models.Product, error)
+	GetProductsWithIDs(ctx context.Context, ids []string) ([]*models.Product, error)
 	SearchProducts(ctx context.Context, query string, skip, take uint64) ([]*models.Product, error)
 	UpdateProduct(ctx context.Context, id string, name, description string, price float64, accountId string) (*models.Product, error)
 	DeleteProduct(ctx context.Context, productID, accountID string) error
@@ -91,7 +91,7 @@ func (service *productService) GetProducts(ctx context.Context, skip, take uint6
 	return service.repo.ListProducts(ctx, skip, take)
 }
 
-func (service *productService) GetProductsWithIDs(ctx context.Context, skip, take uint64, ids []string) ([]*models.Product, error) {
+func (service *productService) GetProductsWithIDs(ctx context.Context, ids []string) ([]*models.Product, error) {
 	return service.repo.ListProductsWithIDs(ctx, ids)
 }
 

@@ -314,7 +314,7 @@ func (x *UpdateProductRequest) GetAccountId() string {
 type DeleteProductRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ProductId     string                 `protobuf:"bytes,1,opt,name=productId,proto3" json:"productId,omitempty"`
-	AccountId     int64                  `protobuf:"varint,2,opt,name=accountId,proto3" json:"accountId,omitempty"`
+	AccountId     string                 `protobuf:"bytes,2,opt,name=accountId,proto3" json:"accountId,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -356,11 +356,11 @@ func (x *DeleteProductRequest) GetProductId() string {
 	return ""
 }
 
-func (x *DeleteProductRequest) GetAccountId() int64 {
+func (x *DeleteProductRequest) GetAccountId() string {
 	if x != nil {
 		return x.AccountId
 	}
-	return 0
+	return ""
 }
 
 type ProductResponse struct {
@@ -480,7 +480,7 @@ const file_product_proto_product_proto_rawDesc = "" +
 	"\taccountId\x18\x05 \x01(\tR\taccountId\"R\n" +
 	"\x14DeleteProductRequest\x12\x1c\n" +
 	"\tproductId\x18\x01 \x01(\tR\tproductId\x12\x1c\n" +
-	"\taccountId\x18\x02 \x01(\x03R\taccountId\"8\n" +
+	"\taccountId\x18\x02 \x01(\tR\taccountId\"8\n" +
 	"\x0fProductResponse\x12%\n" +
 	"\aproduct\x18\x01 \x01(\v2\v.pb.ProductR\aproduct\";\n" +
 	"\x10ProductsResponse\x12'\n" +
